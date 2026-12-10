@@ -8,6 +8,40 @@
     <div v-if="loading" class="loading">{{ t('common.loading') }}</div>
     <div v-else-if="error" class="error">{{ error }}</div>
     <div v-else>
+      <!-- Submitted Orders section - shown only when restocking orders exist -->
+      <div v-if="submittedOrders.length > 0" class="submitted-section">
+        <div class="card-header" style="margin-bottom: 1rem;">
+          <h3 class="card-title">Submitted Orders</h3>
+          <span class="badge submitted">{{ submittedOrders.length }}</span>
+        </div>
+        <div class="submitted-grid">
+          <div v-for="order in submittedOrders" :key="order.id" class="submitted-card">
+            <div class="submitted-card-header">
+              <strong class="submitted-order-number">{{ order.order_number }}</strong>
+              <span class="badge submitted">Submitted</span>
+            </div>
+            <div class="submitted-card-body">
+              <div class="submitted-meta">
+                <span class="meta-label">Submitted</span>
+                <span class="meta-value">{{ formatDate(order.order_date) }}</span>
+              </div>
+              <div class="submitted-meta">
+                <span class="meta-label">Expected Delivery</span>
+                <span class="meta-value delivery-date">{{ formatDate(order.expected_delivery) }}</span>
+              </div>
+              <div class="submitted-meta">
+                <span class="meta-label">Items</span>
+                <span class="meta-value">{{ order.items.length }} item{{ order.items.length !== 1 ? 's' : '' }}</span>
+              </div>
+              <div class="submitted-meta">
+                <span class="meta-label">Total Value</span>
+                <span class="meta-value"><strong>{{ currencySymbol }}{{ order.total_value.toLocaleString() }}</strong></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="stats-grid">
         <div class="stat-card success">
           <div class="stat-label">{{ t('status.delivered') }}</div>
@@ -129,6 +163,8 @@ export default {
       loadOrders()
     })
 
+    const submittedOrders = computed(() => orders.value.filter(o => o.status === 'Submitted'))
+
     const getOrdersByStatus = (status) => {
       return orders.value.filter(order => order.status === status)
     }
@@ -138,7 +174,8 @@ export default {
         'Delivered': 'success',
         'Shipped': 'info',
         'Processing': 'warning',
-        'Backordered': 'danger'
+        'Backordered': 'danger',
+        'Submitted': 'submitted'
       }
       return statusMap[status] || 'info'
     }
@@ -160,6 +197,7 @@ export default {
       loading,
       error,
       orders,
+      submittedOrders,
       getOrdersByStatus,
       getOrderStatusClass,
       formatDate,
@@ -275,5 +313,73 @@ export default {
 .item-meta {
   font-size: 0.813rem;
   color: #64748b;
+}
+
+/* Submitted section */
+.submitted-section {
+  margin-bottom: 1.5rem;
+}
+
+.submitted-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1rem;
+}
+
+.submitted-card {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-left: 3px solid #818cf8;
+  border-radius: 10px;
+  padding: 1rem;
+}
+
+.submitted-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.875rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.submitted-order-number {
+  font-size: 0.875rem;
+  color: #0f172a;
+}
+
+.submitted-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.submitted-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.813rem;
+}
+
+.meta-label {
+  color: #64748b;
+  font-weight: 500;
+}
+
+.meta-value {
+  color: #334155;
+}
+
+.delivery-date {
+  color: #2563eb;
+  font-weight: 500;
+}
+</style>
+
+<style>
+/* non-scoped: extends global badge variants */
+.badge.submitted {
+  background: #e0e7ff;
+  color: #3730a3;
 }
 </style>
