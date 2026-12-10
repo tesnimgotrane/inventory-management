@@ -2,6 +2,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Optional
 from pydantic import BaseModel
+from datetime import datetime, timedelta, timezone
 from mock_data import inventory_items, orders, demand_forecasts, backlog_items, spending_summary, monthly_spending, category_spending, recent_transactions, purchase_orders
 
 app = FastAPI(title="Factory Inventory Management System")
@@ -120,6 +121,12 @@ class CreatePurchaseOrderRequest(BaseModel):
     expected_delivery_date: str
     notes: Optional[str] = None
 
+class CreateOrderRequest(BaseModel):
+    customer: str
+    items: List[dict]
+    warehouse: Optional[str] = None
+    category: Optional[str] = None
+
 # API endpoints
 @app.get("/")
 def root():
@@ -152,6 +159,37 @@ def get_orders(
     filtered_orders = apply_filters(orders, warehouse, category, status)
     filtered_orders = filter_by_month(filtered_orders, month)
     return filtered_orders
+
+@app.post("/api/orders", response_model=Order, status_code=201)
+def create_order(order_data: CreateOrderRequest):
+    """Create a new restocking order"""
+    now = datetime.now(timezone.utc)
+    expected_delivery = now + timedelta(days=10)
+
+    new_id = str(len(orders) + 1)
+    rst_count = sum(1 for o in orders if o.get('order_number', '').startswith('RST-'))
+    order_number = f"RST-2025-{str(rst_count + 1).zfill(4)}"
+
+    total_value = sum(
+        item.get('quantity', 0) * item.get('unit_price', 0)
+        for item in order_data.items
+    )
+
+    new_order = {
+        "id": new_id,
+        "order_number": order_number,
+        "customer": order_data.customer,
+        "items": order_data.items,
+        "status": "Submitted",
+        "order_date": now.strftime("%Y-%m-%dT%H:%M:%S"),
+        "expected_delivery": expected_delivery.strftime("%Y-%m-%dT%H:%M:%S"),
+        "total_value": round(total_value, 2),
+        "warehouse": order_data.warehouse,
+        "category": order_data.category,
+    }
+
+    orders.append(new_order)
+    return new_order
 
 @app.get("/api/orders/{order_id}", response_model=Order)
 def get_order(order_id: str):
